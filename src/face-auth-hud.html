@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS // Optical Face Authentication</title>
+<style>
+:root{
+  --bg:#020914; --bg2:#04101f; --panel:rgba(4,24,43,.72); --panel2:rgba(3,16,30,.88);
+  --cyan:#19d7ff; --cyan2:#6ff3ff; --blue:#087cff; --dim:#5f87a3; --text:#dff7ff;
+  --muted:#8fb8cc; --green:#25f49a; --red:#ff3b57; --amber:#ffb02e;
+  --line:rgba(25,215,255,.34); --line2:rgba(25,215,255,.14);
+  --font:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --mono:"Cascadia Code","Consolas","SF Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:radial-gradient(1100px 650px at 50% 38%,#06233f 0%,var(--bg2) 46%,var(--bg) 100%);color:var(--text);font-family:var(--font);overflow:hidden;font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0;background:
+  linear-gradient(var(--line2) 1px,transparent 1px),linear-gradient(90deg,var(--line2) 1px,transparent 1px);
+  background-size:56px 56px;opacity:.35;pointer-events:none}
+body::after{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.62) 100%);pointer-events:none}
+.frame{position:relative;z-index:1;height:100vh;display:grid;grid-template-rows:76px 1fr 58px;padding:14px 20px;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);background:var(--panel);padding:10px 20px;clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px)}
+.logo{display:flex;align-items:center;gap:14px}
+.logo-mark{width:44px;height:44px;border:2px solid var(--cyan);border-radius:50%;display:grid;place-items:center;color:var(--cyan2);font-weight:800;font-size:22px;position:relative}
+.logo-mark::after{content:"";position:absolute;inset:5px;border:1px dashed var(--line);border-radius:50%;animation:spin 14s linear infinite}
+.logo h1{font-size:25px;letter-spacing:.34em;font-weight:800}
+.logo p{font-size:10px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase;margin-top:2px}
+.head-center{text-align:center}
+.head-center h2{font-size:19px;letter-spacing:.3em;font-weight:800}
+.head-center p{font-size:10px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;margin-top:3px}
+.head-right{text-align:right;font-family:var(--mono);font-size:12px}
+.online{color:var(--green);letter-spacing:.14em}
+.online i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:7px;animation:pulse 1.6s ease-in-out infinite}
+.clock{color:var(--muted);margin-top:4px}
+main{display:grid;grid-template-columns:270px 1fr 320px;gap:14px;min-height:0}
+.panel{border:1px solid var(--line);background:var(--panel);padding:18px;position:relative;clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px)}
+.panel h3{font-size:11px;letter-spacing:.26em;color:var(--cyan2);text-transform:uppercase;margin-bottom:16px}
+.globe{width:132px;height:132px;margin:4px auto 16px;border:1px solid var(--cyan);border-radius:50%;position:relative;opacity:.9}
+.globe::before,.globe::after{content:"";position:absolute;inset:14px 34px;border:1px solid var(--line);border-radius:50%}
+.globe::after{inset:34px 8px}
+.globe i{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)}
+.steps{list-style:none;display:grid;gap:13px;font-size:14px}
+.steps li{display:flex;gap:11px;align-items:center;color:var(--dim);transition:color .35s}
+.steps .dot{width:21px;height:21px;flex:0 0 21px;border:1px solid var(--dim);border-radius:50%;display:grid;place-items:center;font-size:12px;color:transparent;transition:all .35s}
+.steps li.active{color:var(--text)}
+.steps li.active .dot{border-color:var(--cyan);color:var(--cyan);animation:pulse 1s ease-in-out infinite}
+.steps li.done{color:var(--text)}
+.steps li.done .dot{background:var(--green);border-color:var(--green);color:#02150c;font-weight:900}
+.steps li.fail{color:var(--red)}
+.steps li.fail .dot{border-color:var(--red);color:var(--red)}
+.hint{margin-top:20px;color:var(--muted);font-size:13px;line-height:1.55}
+.wave{display:flex;align-items:center;gap:3px;height:42px;margin-top:22px}
+.wave span{flex:1;background:var(--cyan);height:18%;opacity:.75;animation:wave 1.15s ease-in-out infinite}
+@keyframes wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.stage{position:relative;display:grid;place-items:center;min-width:0}
+.bracket{position:absolute;width:54px;height:54px;border-color:var(--cyan);border-style:solid;opacity:0;animation:bracketIn .7s cubic-bezier(.2,.9,.25,1.2) forwards}
+.bracket.tl{top:4%;left:7%;border-width:3px 0 0 3px;animation-delay:.05s}
+.bracket.tr{top:4%;right:7%;border-width:3px 3px 0 0;animation-delay:.18s}
+.bracket.bl{bottom:9%;left:7%;border-width:0 0 3px 3px;animation-delay:.31s}
+.bracket.br{bottom:9%;right:7%;border-width:0 3px 3px 0;animation-delay:.44s}
+@keyframes bracketIn{from{opacity:0;transform:scale(1.35)}to{opacity:1;transform:scale(1)}}
+.orb{position:relative;width:min(58vh,560px);aspect-ratio:1;border-radius:50%}
+.ring{position:absolute;border-radius:50%;pointer-events:none}
+.ring.r1{inset:-4.5%;border:2px solid transparent;border-top-color:var(--cyan);border-right-color:var(--cyan);animation:spin 9s linear infinite}
+.ring.r2{inset:-9%;border:1px dashed var(--line);animation:spinR 22s linear infinite}
+.ring.r3{inset:-13.5%;border:10px solid transparent;border-left-color:rgba(25,215,255,.5);border-bottom-color:rgba(255,176,46,.65);animation:spin 16s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinR{to{transform:rotate(-360deg)}}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+.viewport{position:absolute;inset:0;border-radius:50%;overflow:hidden;border:2px solid var(--cyan);background:#031426}
+.viewport video,.viewport canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.viewport video{transform:scaleX(-1);display:none}
+body.live .viewport video{display:block}
+body.live #simCanvas{display:none}
+.face-oval{position:absolute;left:50%;top:50%;width:48%;height:64%;transform:translate(-50%,-50%);border:1px dashed rgba(111,243,255,.75);border-radius:50%;pointer-events:none}
+.scanline{position:absolute;left:6%;right:6%;height:2px;top:18%;background:var(--cyan2);box-shadow:0 0 18px 4px rgba(25,215,255,.55);opacity:0;pointer-events:none}
+.scan-pass{position:absolute;left:0;right:0;height:34%;top:-36%;background:linear-gradient(180deg,transparent,rgba(25,215,255,.10) 35%,rgba(111,243,255,.28) 82%,rgba(111,243,255,.55));opacity:0;pointer-events:none}
+body[data-state="scanning"] .scanline,body[data-state="liveness"] .scanline,body[data-state="verifying"] .scanline{opacity:1;animation:scanY 2.4s ease-in-out infinite}
+body[data-state="scanning"] .scan-pass,body[data-state="verifying"] .scan-pass{opacity:1;animation:passY 2.4s ease-in-out infinite}
+@keyframes scanY{0%,100%{top:16%}50%{top:82%}}
+@keyframes passY{0%{top:-36%}55%,100%{top:104%}}
+.progress{position:absolute;left:50%;bottom:-58px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;white-space:nowrap}
+.pct{width:74px;height:74px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-family:var(--mono);font-size:19px;font-weight:700;background:var(--panel2)}
+.status-title{font-size:21px;letter-spacing:.24em;font-weight:800}
+.status-sub{color:var(--muted);font-size:13px;margin-top:3px;letter-spacing:.04em}
+.user-name{font-size:22px;font-weight:700;margin-bottom:14px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:13px}
+.kv b{color:var(--muted);font-weight:500}
+.ultra{color:var(--green);border:1px solid var(--green);padding:2px 10px;border-radius:999px;font-family:var(--mono);font-size:12px}
+.rights{list-style:none;display:grid;gap:9px;margin:14px 0;font-size:14px}
+.rights li::before{content:"✓";color:var(--green);font-weight:900;margin-right:9px}
+.verdict{margin-top:18px;border:1px solid var(--line);padding:16px;text-align:center;transition:all .4s}
+.verdict .big{font-size:21px;letter-spacing:.16em;font-weight:900;color:var(--muted)}
+.verdict p{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.5}
+body[data-state="verified"] .verdict{border-color:var(--green);background:rgba(37,244,154,.08)}
+body[data-state="verified"] .verdict .big{color:var(--green)}
+body[data-state="failed"] .verdict{border-color:var(--red);background:rgba(255,59,87,.08)}
+body[data-state="failed"] .verdict .big{color:var(--red)}
+body[data-state="failed"] .orb{animation:shake .45s ease-in-out 2}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+body[data-state="verified"] .ring.r1{border-top-color:var(--green);border-right-color:var(--green)}
+body[data-state="failed"] .ring.r1{border-top-color:var(--red);border-right-color:var(--red)}
+.meta{font-family:var(--mono);font-size:12px;color:var(--muted);display:grid;gap:8px;margin-top:16px}
+footer{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);background:var(--panel);padding:8px 18px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.quote{color:var(--cyan2);font-size:13px}
+.proto{letter-spacing:.2em;font-size:11px;color:var(--muted)}
+.proto b{color:var(--green)}
+.controls{display:flex;gap:9px;align-items:center}
+button{font:inherit;color:var(--text);background:rgba(8,124,255,.14);border:1px solid var(--cyan);padding:9px 18px;cursor:pointer;letter-spacing:.12em;font-size:12px;font-weight:700;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+button:hover{background:rgba(25,215,255,.24)}
+button.toggle[aria-pressed="true"]{background:rgba(37,244,154,.18);border-color:var(--green);color:var(--green)}
+.keys{font-family:var(--mono);font-size:11px;color:var(--dim)}
+@media(max-width:1050px){main{grid-template-columns:210px 1fr 250px}.logo h1{font-size:19px}.head-center{display:none}}
+@media(max-width:760px){body{overflow:auto}.frame{height:auto;min-height:100vh}main{grid-template-columns:1fr}.orb{width:min(82vw,460px);margin:34px 0 84px}header,footer{flex-wrap:wrap}}
+</style>
+</head>
+<body data-state="initializing">
+<div class="frame">
+  <header>
+    <div class="logo"><div class="logo-mark">J</div><div><h1>J.A.R.V.I.S.</h1><p>Advanced Personal AI Assistant</p></div></div>
+    <div class="head-center"><h2>FACE AUTHENTICATION</h2><p>Biometric Security System</p></div>
+    <div class="head-right"><div class="online"><i></i>System Online</div><div class="clock" id="clock">--</div></div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h3>Identity Verification</h3>
+      <div class="globe"><i></i></div>
+      <ul class="steps" id="steps">
+        <li data-step="camera"><span class="dot">✓</span>Camera Ready</li>
+        <li data-step="face"><span class="dot">✓</span>Face Detected</li>
+        <li data-step="liveness"><span class="dot">✓</span>Liveness Check</li>
+        <li data-step="verify"><span class="dot">✓</span>Verifying Identity</li>
+      </ul>
+      <div class="wave" id="wave" aria-hidden="true"></div>
+      <p class="hint">Please look directly<br>at the camera.</p>
+      <p class="hint keys">Keys 1–6 test states · Space = run sequence</p>
+    </section>
+
+    <section class="stage" aria-label="Face authentication camera">
+      <span class="bracket tl"></span><span class="bracket tr"></span><span class="bracket bl"></span><span class="bracket br"></span>
+      <div class="orb">
+        <div class="ring r3"></div><div class="ring r2"></div><div class="ring r1"></div>
+        <div class="viewport">
+          <canvas id="simCanvas" width="640" height="640"></canvas>
+          <video id="cam" autoplay playsinline muted></video>
+          <div class="scan-pass"></div><div class="scanline"></div><div class="face-oval"></div>
+        </div>
+        <div class="progress">
+          <div class="pct" id="pct">0%</div>
+          <div><div class="status-title" id="statusTitle">INITIALIZING</div><div class="status-sub" id="statusSub">Optical sensors coming online…</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>User Identified</h3>
+      <div class="user-name">Rajkumar Yadav</div>
+      <div class="kv"><b>Security Level</b><span class="ultra">◆ ULTRA</span></div>
+      <div class="kv"><b>Mode</b><span id="modeLabel">DEMO / SIMULATED</span></div>
+      <ul class="rights"><li>Full Access</li><li>System Control</li><li>Personal Data</li></ul>
+      <div class="verdict"><div class="big" id="verdictBig">AWAITING SCAN</div><p id="verdictText">JARVIS is standing by.</p></div>
+      <div class="meta">
+        <span>Verified At&nbsp;&nbsp;: <span id="verifiedAt">—</span></span>
+        <span>Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: This Device</span>
+        <span>State&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: <span id="stateLabel">INITIALIZING</span></span>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="quote">“Access Granted. You are the one.”</div>
+    <div class="proto">J.A.R.V.I.S. SECURITY PROTOCOLS — <b>ACTIVE</b></div>
+    <div class="controls">
+      <button class="toggle" id="camToggle" aria-pressed="false">USE CAMERA</button>
+      <button id="retryBtn">RETRY</button>
+      <button id="continueBtn">CONTINUE ›</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* JARVIS // Optical Face Authentication
+   States (keyboard): 1 idle · 2 scanning · 3 face-detected ·
+   4 liveness · 5 verifying · 6 initializing · Space run sequence
+   Demo mode = simulated tracking mesh (clearly labelled DEMO).
+   Live mode = real webcam via getUserMedia (useCamera toggle);
+   no fake identity match is claimed from the browser alone. */
+const STATES = {
+  initializing:{pct:0,  title:"INITIALIZING",   sub:"Optical sensors coming online…", verdict:"AWAITING SCAN", text:"JARVIS is standing by.", steps:[]},
+  idle:        {pct:0,  title:"READY",          sub:"Awaiting face in frame.",        verdict:"AWAITING SCAN", text:"Position your face inside the ring.", steps:["camera"]},
+  scanning:    {pct:35, title:"SCANNING…",      sub:"Analyzing facial features.",     verdict:"SCANNING",      text:"Hold still, sir.", steps:["camera"]},
+  detected:    {pct:58, title:"FACE DETECTED",  sub:"Tracking facial landmarks.",     verdict:"FACE DETECTED", text:"Landmark mesh locked.", steps:["camera","face"]},
+  liveness:    {pct:76, title:"LIVENESS CHECK", sub:"Confirming a live subject.",     verdict:"LIVENESS",      text:"Blink naturally.", steps:["camera","face"]},
+  verifying:   {pct:92, title:"VERIFYING…",     sub:"Matching enrolled identity.",    verdict:"VERIFYING",     text:"Comparing biometric signature.", steps:["camera","face","liveness"]},
+  verified:    {pct:100,title:"IDENTITY VERIFIED",sub:"Welcome back, Rajkumar.",      verdict:"IDENTITY VERIFIED",text:"Welcome back, Rajkumar! JARVIS is now at your service.",steps:["camera","face","liveness","verify"]},
+  failed:      {pct:0,  title:"ACCESS DENIED",  sub:"Identity could not be verified.",verdict:"ACCESS DENIED", text:"Please retry or use PIN fallback.", steps:["camera"]}
+};
+let useCamera = false, stream = null, seqTimer = null;
+const $ = id => document.getElementById(id);
+
+function setState(name){
+  const s = STATES[name]; if(!s) return;
+  document.body.dataset.state = name;
+  $("pct").textContent = s.pct + "%";
+  $("statusTitle").textContent = s.title;
+  $("statusSub").textContent = s.sub;
+  $("verdictBig").textContent = s.verdict;
+  $("verdictText").textContent = s.text;
+  $("stateLabel").textContent = name.toUpperCase();
+  document.querySelectorAll("#steps li").forEach(li=>{
+    li.classList.toggle("done", s.steps.includes(li.dataset.step));
+    li.classList.remove("active","fail");
+  });
+  const activeStep = {scanning:"face",detected:"liveness",liveness:"liveness",verifying:"verify"}[name];
+  if(activeStep){ const el=document.querySelector(`[data-step="${activeStep}"]`); if(el && !el.classList.contains("done")) el.classList.add("active"); }
+  if(name==="failed") document.querySelector('[data-step="verify"]').classList.add("fail");
+  if(name==="verified") $("verifiedAt").textContent = new Date().toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+function runSequence(){
+  clearInterval(seqTimer);
+  const order=["initializing","idle","scanning","detected","liveness","verifying","verified"];
+  let i=0; setState(order[0]);
+  seqTimer=setInterval(()=>{ i++; if(i>=order.length){clearInterval(seqTimer);return;} setState(order[i]); },1150);
+}
+async function setCamera(on){
+  useCamera = on;
+  const btn=$("camToggle");
+  btn.setAttribute("aria-pressed", String(on));
+  btn.textContent = on ? "CAMERA ON" : "USE CAMERA";
+  $("modeLabel").textContent = on ? "LIVE WEBCAM" : "DEMO / SIMULATED";
+  document.body.classList.toggle("live", on);
+  if(on){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+      $("cam").srcObject = stream;
+      setState("scanning");
+      $("statusSub").textContent = "Live camera — identity match runs in Jarvis backend.";
+    }catch(err){
+      useCamera=false; document.body.classList.remove("live");
+      btn.setAttribute("aria-pressed","false"); btn.textContent="USE CAMERA";
+      $("modeLabel").textContent="DEMO / SIMULATED";
+      setState("failed"); $("statusSub").textContent="Camera permission denied or unavailable.";
+    }
+  }else{
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    $("cam").srcObject=null; setState("idle");
+  }
+}
+$("camToggle").addEventListener("click",()=>setCamera(!useCamera));
+$("retryBtn").addEventListener("click",runSequence);
+$("continueBtn").addEventListener("click",()=>{ if(document.body.dataset.state==="verified") $("verdictText").textContent="Continuing to JARVIS dashboard…"; else runSequence(); });
+const KEYMAP={"1":"idle","2":"scanning","3":"detected","4":"liveness","5":"verifying","6":"initializing"};
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space"){ e.preventDefault(); runSequence(); }
+  else if(KEYMAP[e.key]){ clearInterval(seqTimer); setState(KEYMAP[e.key]); }
+  else if(e.key.toLowerCase()==="f"){ clearInterval(seqTimer); setState("failed"); }
+  else if(e.key.toLowerCase()==="v"){ clearInterval(seqTimer); setState("verified"); }
+});
+/* waveform bars */
+const wave=$("wave");
+for(let i=0;i<28;i++){ const s=document.createElement("span"); s.style.animationDelay=(i*0.045)+"s"; wave.appendChild(s); }
+/* clock */
+function tick(){ $("clock").textContent=new Date().toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}); }
+tick(); setInterval(tick,1000);
+/* simulated tracking mesh (DEMO) */
+const cv=$("simCanvas"), ctx=cv.getContext("2d");
+function drawSim(t){
+  if(!useCamera){
+    const W=cv.width,H=cv.height,cx=W/2,cy=H/2;
+    ctx.clearRect(0,0,W,H);
+    const g=ctx.createRadialGradient(cx,cy,40,cx,cy,330);
+    g.addColorStop(0,"#0a2c4a"); g.addColorStop(1,"#020b18");
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    const sway=Math.sin(t/1400)*10, bob=Math.cos(t/1700)*7;
+    const pts=[];
+    for(let r=0;r<7;r++) for(let c=0;c<9;c++){
+      const a=(c/8-.5)*1.9, y=cy-150+r*48+bob;
+      pts.push([cx+Math.sin(a)*(118-r*4)+sway*(1-r/9), y+Math.cos(a)*16]);
+    }
+    ctx.strokeStyle="rgba(25,215,255,.42)"; ctx.lineWidth=1;
+    for(let r=0;r<7;r++){ ctx.beginPath(); for(let c=0;c<9;c++){ const p=pts[r*9+c]; c?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); } ctx.stroke(); }
+    for(let c=0;c<9;c++){ ctx.beginPath(); for(let r=0;r<7;r++){ const p=pts[r*9+c]; r?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); } ctx.stroke(); }
+    ctx.fillStyle="#6ff3ff";
+    pts.forEach(p=>{ ctx.beginPath(); ctx.arc(p[0],p[1],2.1,0,7); ctx.fill(); });
+    ctx.strokeStyle="rgba(111,243,255,.85)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(cx+sway*.6,cy+bob,132,168,0,0,7); ctx.stroke();
+    ctx.fillStyle="rgba(111,243,255,.9)"; ctx.font="700 15px Consolas,monospace";
+    ctx.fillText("DEMO TRACKING",26,42);
+  }
+  requestAnimationFrame(drawSim);
+}
+requestAnimationFrame(drawSim);
+setState("initializing");
+setTimeout(runSequence,650);
+</script>
+</body>
+</html>
